@@ -1,134 +1,179 @@
 <?php
 
-class Book
+date_default_timezone_set("Asia/Yekaterinburg");
+
+abstract class Animal
 {
-    public $title;
-    public $author;
-    private $year;
-    private $pages;
+    protected $name;
 
-    public function __construct($title, $author, $year, $pages)
+    public function __construct($name)
     {
-        $this->title = $title;
-        $this->author = $author;
-        $this->pages = $pages;
-        $this->setYear($year);
+        $this->name = $name;
     }
 
-    public function getInfo()
-    {
-        return "\"$this->title\", $this->author, $this->year г., $this->pages стр.";
-    }
+    abstract public function makeSound();
 
-    public function isThick()
+    public function introduce()
     {
-        return $this->pages > 500;
-    }
-
-    public function getYear()
-    {
-        return $this->year;
-    }
-
-    public function setYear($y)
-    {
-        if ($y < 1450 || $y > date('Y')) {
-            $this->year = 0;
-        } else {
-            $this->year = $y;
-        }
+        echo "Меня зовут $this->name, и я говорю: " . $this->makeSound() . "<br>";
     }
 }
 
-class Product
+interface Pet
 {
-    public $title;
-    public $price;
+    public function play();
+}
 
-    public function __construct($title, $price)
+class Dog extends Animal implements Pet
+{
+    public function makeSound()
     {
-        $this->title = $title;
-        $this->price = $price;
+        return "Гав!";
+    }
+
+    public function play()
+    {
+        echo "$this->name приносит мячик<br>";
     }
 }
 
-class Cart
+class Cat extends Animal implements Pet
 {
-    private $items = [];
-    public static $totalCarts = 0;
-
-    public function __construct()
+    public function makeSound()
     {
-        self::$totalCarts++;
+        return "Мяу!";
     }
 
-    public function addProduct(Product $p)
+    public function play()
     {
-        $this->items[] = $p;
+        echo "$this->name гоняется за лазерной указкой<br>";
     }
+}
 
-    public function getTotal()
+class Cow extends Animal
+{
+    public function makeSound()
     {
-        $total = 0;
-        foreach ($this->items as $item) {
-            $total += $item->price;
+        return "Му-у!";
+    }
+}
+
+trait Formatter
+{
+    public static $uppercase = false;
+
+    public function format($text)
+    {
+        if (self::$uppercase) {
+            $text = mb_strtoupper($text);
         }
-        return $total;
+        return "[" . date("d.m.Y H:i:s") . "] $text";
+    }
+}
+
+interface Notifiable
+{
+    public function send($message);
+    public function getChannel();
+}
+
+abstract class Notification implements Notifiable
+{
+    use Formatter;
+
+    protected $recipient;
+
+    public function __construct($recipient)
+    {
+        $this->recipient = $recipient;
     }
 
-    public function getCount()
+    public function log($message)
     {
-        return count($this->items);
+        echo $this->format($message) . " | " . $this->getChannel() . " | " . $this->recipient . "<br>";
     }
 
-    public function printReceipt()
+    abstract public function send($message);
+}
+
+class EmailNotification extends Notification
+{
+    public function send($message)
     {
-        foreach ($this->items as $item) {
-            echo "$item->title - $item->price руб.<br>";
-        }
+        echo "Письмо отправлено на $this->recipient: $message<br>";
+    }
 
-        $total = $this->getTotal();
-        echo "Товаров: " . $this->getCount() . "<br>";
-        echo "Сумма: $total руб.<br>";
+    public function getChannel()
+    {
+        return "Email";
+    }
+}
 
-        if ($total > 10000) {
-            $discount = $total * 0.05;
-            $total = $total - $discount;
-            echo "Скидка 5%: $discount руб.<br>";
-        }
+class SmsNotification extends Notification
+{
+    public function send($message)
+    {
+        echo "SMS на номер $this->recipient: $message<br>";
+    }
 
-        echo "Итого: $total руб.<br><br>";
+    public function getChannel()
+    {
+        return "SMS";
+    }
+}
+
+class PushNotification extends Notification
+{
+    public function send($message)
+    {
+        echo "Push-уведомление на устройство $this->recipient: $message<br>";
+    }
+
+    public function getChannel()
+    {
+        return "Push";
+    }
+}
+
+function notifyAll(array $channels, $message)
+{
+    foreach ($channels as $channel) {
+        $channel->send($message);
+        $channel->log($message);
     }
 }
 
 echo "<h2>Задание 1</h2>";
 
-$books = [
-    new Book("Война и мир", "Л. Н. Толстой", 1869, 1225),
-    new Book("Мастер и Маргарита", "М. А. Булгаков", 1967, 480),
-    new Book("Преступление и наказание", "Ф. М. Достоевский", 1866, 672),
+$animals = [
+    new Dog("Шарик"),
+    new Cat("Мурка"),
+    new Cow("Бурёнка"),
 ];
 
-foreach ($books as $book) {
-    echo $book->getInfo();
-    if ($book->isThick()) {
-        echo " — объёмное издание";
+foreach ($animals as $animal) {
+    $animal->introduce();
+}
+
+echo "<br>";
+
+foreach ($animals as $animal) {
+    if ($animal instanceof Pet) {
+        $animal->play();
     }
-    echo "<br>";
 }
 
 echo "<h2>Задание 2</h2>";
 
-$cart = new Cart();
-$cart->addProduct(new Product("Смартфон", 25000));
-$cart->addProduct(new Product("Учебник по PHP", 900));
-$cart->addProduct(new Product("Наушники", 3500));
-$cart->addProduct(new Product("Чехол", 600));
-$cart->printReceipt();
+$channels = [
+    new EmailNotification("student@mail.ru"),
+    new SmsNotification("+7 900 123-45-67"),
+    new PushNotification("iPhone"),
+];
 
-$cart2 = new Cart();
-$cart2->addProduct(new Product("Ручка", 50));
-$cart2->addProduct(new Product("Тетрадь", 120));
-$cart2->printReceipt();
+notifyAll($channels, "Завтра переносится пара по информатике");
 
-echo "Создано корзин: " . Cart::$totalCarts;
+echo "<br>";
+
+Notification::$uppercase = true;
+notifyAll($channels, "Завтра переносится пара по информатике");
