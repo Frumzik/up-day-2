@@ -1,134 +1,128 @@
 <?php
 
-class Book
+class Fraction
 {
-    public $title;
-    public $author;
-    private $year;
-    private $pages;
+    const DEFAULT_DENOMINATOR = 1;
 
-    public function __construct($title, $author, $year, $pages)
-    {
-        $this->title = $title;
-        $this->author = $author;
-        $this->pages = $pages;
-        $this->setYear($year);
-    }
+    private $numerator;
+    private $denominator;
 
-    public function getInfo()
+    public function __construct($numerator, $denominator)
     {
-        return "\"$this->title\", $this->author, $this->year г., $this->pages стр.";
-    }
-
-    public function isThick()
-    {
-        return $this->pages > 500;
-    }
-
-    public function getYear()
-    {
-        return $this->year;
-    }
-
-    public function setYear($y)
-    {
-        if ($y < 1450 || $y > date('Y')) {
-            $this->year = 0;
-        } else {
-            $this->year = $y;
+        if ($denominator == 0) {
+            echo "Знаменатель не может быть 0, заменён на " . self::DEFAULT_DENOMINATOR . "<br>";
+            $denominator = self::DEFAULT_DENOMINATOR;
         }
+        $this->numerator = $numerator;
+        $this->denominator = $denominator;
+    }
+
+    public function __toString()
+    {
+        return "$this->numerator/$this->denominator";
+    }
+
+    public function toDecimal()
+    {
+        return round($this->numerator / $this->denominator, 2);
+    }
+
+    public function __get($name)
+    {
+        if ($name == "decimal") {
+            return $this->toDecimal();
+        }
+        if ($name == "numerator" || $name == "denominator") {
+            return $this->$name;
+        }
+        return "нет такого свойства";
     }
 }
 
-class Product
+class GameCharacter
 {
-    public $title;
-    public $price;
+    const MAX_HP = 100;
+    const MIN_DAMAGE = 5;
+    const MAX_DAMAGE = 25;
 
-    public function __construct($title, $price)
+    private $name;
+    private $hp;
+    private $level;
+    private $log = [];
+
+    public function __construct($name)
     {
-        $this->title = $title;
-        $this->price = $price;
-    }
-}
-
-class Cart
-{
-    private $items = [];
-    public static $totalCarts = 0;
-
-    public function __construct()
-    {
-        self::$totalCarts++;
+        $this->name = $name;
+        $this->hp = self::MAX_HP;
+        $this->level = 1;
+        $this->log[] = "Создан персонаж $name";
     }
 
-    public function addProduct(Product $p)
+    public function takeDamage($dmg)
     {
-        $this->items[] = $p;
+        $this->hp = max(0, $this->hp - $dmg);
+        $this->log[] = "Получен урон $dmg, HP: $this->hp";
     }
 
-    public function getTotal()
+    public function heal($amount)
     {
-        $total = 0;
-        foreach ($this->items as $item) {
-            $total += $item->price;
+        $this->hp = min(self::MAX_HP, $this->hp + $amount);
+        $this->log[] = "Лечение на $amount, HP: $this->hp";
+    }
+
+    public function levelUp()
+    {
+        $this->level++;
+        $this->log[] = "Новый уровень: $this->level";
+    }
+
+    public function __toString()
+    {
+        return "Герой $this->name: HP $this->hp/" . self::MAX_HP . ", уровень $this->level";
+    }
+
+    public function __call($name, $args)
+    {
+        if (str_starts_with($name, "attackWith")) {
+            $weapon = substr($name, 10);
+            $enemy = $args[0] ?? "противник";
+            $damage = rand(self::MIN_DAMAGE, self::MAX_DAMAGE);
+            $this->log[] = "Атака оружием $weapon по цели $enemy: урон $damage";
+            return;
         }
-        return $total;
+        echo "Такой способности нет<br>";
     }
 
-    public function getCount()
+    public function printLog()
     {
-        return count($this->items);
-    }
-
-    public function printReceipt()
-    {
-        foreach ($this->items as $item) {
-            echo "$item->title - $item->price руб.<br>";
+        echo "<ol>";
+        foreach ($this->log as $line) {
+            echo "<li>$line</li>";
         }
-
-        $total = $this->getTotal();
-        echo "Товаров: " . $this->getCount() . "<br>";
-        echo "Сумма: $total руб.<br>";
-
-        if ($total > 10000) {
-            $discount = $total * 0.05;
-            $total = $total - $discount;
-            echo "Скидка 5%: $discount руб.<br>";
-        }
-
-        echo "Итого: $total руб.<br><br>";
+        echo "</ol>";
     }
 }
 
 echo "<h2>Задание 1</h2>";
 
-$books = [
-    new Book("Война и мир", "Л. Н. Толстой", 1869, 1225),
-    new Book("Мастер и Маргарита", "М. А. Булгаков", 1967, 480),
-    new Book("Преступление и наказание", "Ф. М. Достоевский", 1866, 672),
-];
+$f1 = new Fraction(3, 4);
+$f2 = new Fraction(10, 0);
 
-foreach ($books as $book) {
-    echo $book->getInfo();
-    if ($book->isThick()) {
-        echo " — объёмное издание";
-    }
-    echo "<br>";
-}
+echo $f1 . " = " . $f1->decimal . "<br>";
+echo $f2 . " = " . $f2->decimal . "<br>";
+echo "Числитель первой дроби: " . $f1->numerator . "<br>";
+echo $f1->color . "<br>";
 
 echo "<h2>Задание 2</h2>";
 
-$cart = new Cart();
-$cart->addProduct(new Product("Смартфон", 25000));
-$cart->addProduct(new Product("Учебник по PHP", 900));
-$cart->addProduct(new Product("Наушники", 3500));
-$cart->addProduct(new Product("Чехол", 600));
-$cart->printReceipt();
+$hero = new GameCharacter("Артур");
+$hero->attackWithSword("Гоблин");
+$hero->attackWithBow("Орк");
+$hero->attackWithAxe("Тролль");
+$hero->fly();
+$hero->takeDamage(35);
+$hero->heal(15);
+$hero->levelUp();
 
-$cart2 = new Cart();
-$cart2->addProduct(new Product("Ручка", 50));
-$cart2->addProduct(new Product("Тетрадь", 120));
-$cart2->printReceipt();
-
-echo "Создано корзин: " . Cart::$totalCarts;
+echo $hero . "<br>";
+$hero->printLog();
